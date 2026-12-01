@@ -149,6 +149,7 @@ dialog form { display: flex; flex-direction: column; min-height: 100%; }
 #toasts { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 99; display: grid; gap: 8px; width: min(92vw, 420px); }
 .toast { padding: 12px 16px; border-radius: var(--r); font-weight: 500; background: var(--ok); color: #fff; box-shadow: var(--lift); }
 .toast.err { background: var(--bad); }
+.toast.warn { background: var(--proc); }
 
 @media (max-width: 599px) { .top-in { padding: 4px 16px; } .page { padding-top: 16px; } .panel { padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } .skel { opacity: 1; animation: none; } .skel i { animation: none; } }
