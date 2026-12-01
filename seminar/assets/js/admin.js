@@ -79,6 +79,7 @@
       label: 'Berkas', desc: 'Berkas PPT dan laporan yang diunggah siswa. Hanya dapat dilihat.', readOnly: true, tabel: 'UPLOAD_BERKAS',
       cols: ['WAKTU', 'NISN', 'NAMA_SISWA', 'KELAS_ASAL', 'JENIS_SIDANG', 'JENIS_BERKAS', 'NAMA_FILE', 'UKURAN_KB', 'LINK_FILE', 'STATUS']
     },
+    rekap: { label: 'Rekap nilai', desc: 'Rekap nilai per kelas. Unduh sebagai PDF atau Excel.', readOnly: true },
     pengaturan: {
       label: 'Pengaturan', desc: 'Pengaturan aplikasi. Ubah langsung di sheet PENGATURAN.', readOnly: true, tabel: 'PENGATURAN',
       cols: ['KEY', 'VALUE', 'KETERANGAN']
@@ -153,6 +154,7 @@
     const t = TABS[tab], my = tab, panel = $('#panel');
     q = ''; page = 1;
     if (tab === 'ringkasan') return renderRingkasan(panel, t);
+    if (tab === 'rekap') return Rekap.render(panel, () => token);
     panel.innerHTML = headHtml(t) +
       `<div class="toolbar"><div class="field"><label for="fCari">Cari</label><input id="fCari" type="search" autocomplete="off"></div>` +
       (t.date ? `<div class="field fit"><label for="fTanggal">Tanggal</label><input id="fTanggal" type="date" value="${todayJakarta()}"></div>` : '') +
