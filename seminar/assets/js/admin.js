@@ -1,7 +1,7 @@
 // Admin: tiap tab didefinisikan di TABS lalu dirender oleh satu mesin tabel + panel samping.
 // Token hanya ada di sessionStorage dan divalidasi di backend pada setiap request.
 (() => {
-  const { api, esc, key, todayJakarta, fmtTgl, JENIS, icon, safeUrl, skeleton, emptyState, paginate, pagerHtml, toast } = App;
+  const { api, esc, key, todayJakarta, fmtTgl, JENIS, icon, chip, safeUrl, skeleton, emptyState, paginate, pagerHtml, toast } = App;
   const $ = s => document.querySelector(s);
 
   let token = sessionStorage.getItem('adm_token') || '';
@@ -26,12 +26,13 @@
       ]
     },
     peserta: {
+      extraCols: ['STATUS_EMIS'],
       label: 'Peserta & jadwal', desc: 'Peserta sidang, jadwal, dan tautan dokumen Google Drive.', tabel: 'PESERTA_SIDANG', save: 'adminSavePeserta',
       fields: [
         { k: 'ID_SIDANG', label: 'ID sidang', id: true, ph: 'SD001' },
         { k: 'TANGGAL', label: 'Tanggal', type: 'date', req: true },
         { k: 'JENIS_SIDANG', label: 'Jenis sidang', type: 'select', opts: JENIS_OPT },
-        { k: 'NISN', label: 'NISN', req: true, ph: '0012345678', hint: 'Nomor induk siswa (NIS = NISN). Dipakai untuk nama file unggahan dan verifikasi siswa.' },
+        { k: 'NISN', label: 'NISN', req: true, type: 'emis', ph: 'Ketik nama atau NISN', hint: 'Pilih siswa dari data EMIS. Nama dan kelas asal terisi otomatis. NISN yang tidak ada di EMIS tetap bisa disimpan, tetapi diberi tanda.' },
         { k: 'NAMA_SISWA', label: 'Nama siswa', req: true },
         { k: 'KELAS_ASAL', label: 'Kelas asal' },
         { k: 'KELAS_PRODISTIK', label: 'Kelas PRODISTIK' },
@@ -42,6 +43,10 @@
         { k: 'LINK_DRAFT_LAPORAN', label: 'Link draft laporan TA (Google Drive)', type: 'url', link: true, ph: 'https://drive.google.com/…', hint: LINK_HINT },
         { k: 'KETERANGAN', label: 'Keterangan', type: 'textarea' }
       ]
+    },
+    emis: {
+      label: 'Data EMIS', desc: 'Sumber tunggal nama dan NISN siswa. Ubah langsung di sheet DATA_EMIS.', readOnly: true, tabel: 'DATA_EMIS',
+      cols: ['NISN', 'NAMA_LENGKAP', 'KELAS_ASAL']
     },
     penugasan: {
       label: 'Penugasan', desc: 'Penguji yang menilai tiap peserta sidang.', tabel: 'PENUGASAN_PENGUJI', save: 'adminSavePenugasan',
@@ -96,7 +101,7 @@
     return cache[tabel];
   };
   const isReq = f => f.req || f.id || f.type === 'ref' || f.type === 'select';
-  const WORDS = { id: 'ID', nis: 'NIS', nisn: 'NISN', ppt: 'PPT', ta: 'TA', kb: 'KB', sesi: 'Ruang (pengecualian)' };
+  const WORDS = { emis: 'EMIS', id: 'ID', nis: 'NIS', nisn: 'NISN', ppt: 'PPT', ta: 'TA', kb: 'KB', sesi: 'Ruang (pengecualian)' };
   const headLabel = c => c.toLowerCase().split('_').map((w, i) => WORDS[w] || (i ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 
   /* ---------- Masuk / keluar ---------- */
@@ -202,13 +207,14 @@
       const u = safeUrl(v);
       return u ? `<a class="lnk" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Buka ${icon('external-link', 14)}<span class="sr"> ${esc(headLabel(col))} di tab baru</span></a>` : '<span class="muted">Belum ada</span>';
     }
+    if (col === 'STATUS_EMIS') return v === 'Tidak ada di EMIS' ? chip('bad', 'triangle-alert', v) : v === 'Ada di EMIS' ? chip('ok', 'circle-check', v) : '<span class="muted">-</span>';
     return esc(col === 'TANGGAL' ? fmtTgl(v) : v);
   }
 
   function draw() {
     const t = TABS[tab], f = $('#frame');
     if (!f) return;
-    const cols = t.cols || t.fields.filter(x => !/^(KETERANGAN|DESKRIPSI)$/.test(x.k)).map(x => x.k);
+    const cols = (t.cols || t.fields.filter(x => !/^(KETERANGAN|DESKRIPSI)$/.test(x.k)).map(x => x.k)).concat(t.extraCols || []);
     const term = q.trim().toLowerCase();
     if (!rows.length) {
       f.innerHTML = t.readOnly
@@ -296,12 +302,47 @@
         input = `<textarea id="${id}" data-k="${f.k}" ${d}>${esc(v)}</textarea>`;
       } else {
         const val = f.type === 'date' ? String(v).slice(0, 10) : v;
-        input = `<input id="${id}" data-k="${f.k}" type="${f.type || 'text'}" ${f.type === 'number' ? 'step="any"' : ''} value="${esc(val)}" placeholder="${esc(f.ph || '')}" ${d} ${isReq(f) ? 'aria-required="true"' : ''} ${f.id && row ? 'readonly' : ''}>`;
+        input = `<input id="${id}" data-k="${f.k}" type="${f.type === 'emis' ? 'text' : (f.type || 'text')}" ${f.type === 'number' ? 'step="any"' : ''} ${f.type === 'emis' ? 'list="dlEmis" autocomplete="off"' : ''} value="${esc(val)}" placeholder="${esc(f.ph || '')}" ${d} ${isReq(f) ? 'aria-required="true"' : ''} ${f.id && row ? 'readonly' : ''}>`;
+        if (f.type === 'emis') input += '<datalist id="dlEmis"></datalist><p class="hint" id="emisInfo" aria-live="polite"></p>';
       }
       return `<div class="field"><label for="${id}">${esc(f.label)} ${isReq(f) ? '<span class="req" aria-hidden="true">*</span>' : '<span class="muted">(opsional)</span>'}</label>${input}` +
         (f.hint ? `<p class="hint" id="h_${f.k}">${esc(f.hint)}</p>` : '') + `<div class="err" id="err_${f.k}" role="alert"></div></div>`;
     }).join('');
     $('#dlg').showModal();
+    if (tab === 'peserta') pasangEmis();
+  }
+
+  // Kotak pencarian siswa dari DATA_EMIS (datalist asli: bisa dipakai dengan keyboard dan pembaca layar).
+  function pasangEmis() {
+    const inp = $('#f_NISN'), dl = $('#dlEmis'), info = $('#emisInfo'), nama = $('#f_NAMA_SISWA'), kelas = $('#f_KELAS_ASAL');
+    if (!inp || !dl) return;
+    let hasil = [], timer = null, dicari = false;
+    if (editing && editing.statusemis === 'Ada di EMIS') { nama.readOnly = true; info.textContent = 'Nama mengikuti data EMIS.'; }
+    const cocokkan = () => {
+      const v = inp.value.trim(), e = hasil.find(x => x.nisn === v);
+      if (e) {
+        nama.value = e.nama; nama.readOnly = true;
+        if (e.kelasasal) { kelas.value = e.kelasasal; kelas.readOnly = true; } else kelas.readOnly = false;
+        nama.removeAttribute('aria-invalid'); $('#err_NAMA_SISWA').textContent = '';
+        info.textContent = `Data EMIS: ${e.nama}`;
+      } else {
+        nama.readOnly = false; kelas.readOnly = false;
+        info.textContent = dicari && v.length >= 2 && !hasil.length ? 'NISN tidak ditemukan di data EMIS. Isi nama manual; baris ini akan diberi tanda.' : '';
+      }
+    };
+    inp.addEventListener('input', () => {
+      clearTimeout(timer);
+      const v = inp.value.trim();
+      if (v.length < 2) { hasil = []; dl.innerHTML = ''; dicari = false; cocokkan(); return; }
+      timer = setTimeout(async () => {
+        try {
+          hasil = await api('adminCariEmis', { token, q: v });
+          dicari = true;
+          dl.innerHTML = hasil.map(h => `<option value="${esc(h.nisn)}">${esc(h.nama)}${h.kelasasal ? ' · ' + esc(h.kelasasal) : ''}</option>`).join('');
+          cocokkan();
+        } catch (e) { info.textContent = e.message; }
+      }, 250);
+    });
   }
 
   $('#dlgFields').addEventListener('focusout', e => { const f = TABS[tab].fields.find(x => x.k === e.target.dataset?.k); if (f) showErr(f); });
@@ -347,8 +388,8 @@
     btn.textContent = 'Menyimpan…';
     $('#dlgErr').textContent = '';
     try {
-      await api(t.save, { token, mode: editing ? 'update' : 'create', data });
-      toast('Data tersimpan.');
+      const res = await api(t.save, { token, mode: editing ? 'update' : 'create', data });
+      res && res.peringatan ? toast('Data tersimpan. ' + res.peringatan, 'warn') : toast('Data tersimpan.');
       $('#dlg').close();
       Object.keys(cache).forEach(k => delete cache[k]);
       renderTab();
